@@ -153,7 +153,7 @@ let x,z,h,u,w,idx,gear,auto=true,steer=0,mode=0,paused=true,lap=1,t=0,best=0,lap
 const mod=i=>((i%N)+N)%N;
 const rivals=[['Okafor',0x1565c0],['Marchetti',0xc1121f],['Lindqvist',0xf2f2f2],['Tanaka',0x2a9d5c],['Duarte',0x7b2cbf]].map(([name,c],i)=>{
 const m=car.clone(),p=paint.clone();p.color.set(c);m.traverse(o=>{if(o.material===paint)o.material=p});S.add(m);
-return{name,c,m,skill:1.02-i*.035}});
+const spin=wheels.map(q=>{const hub=m.children[car.children.indexOf(q.hub)];return{hub,w:hub.children[0],front:q.front}});return{name,c,m,spin,skill:1.02-i*.035}});
 function grid(){yawRate=steer=0;nitro=1;drift=0;gripNow=9;smoke.forEach(p=>{p.life=0;p.m.visible=false});[...rivals].forEach((a,i)=>Object.assign(a,{d:-4-i*3,off:i%2?-3:3,lane:i%2?-3:3,v:0,kick:0,done:0}));
 prog=-19;place(mod(prog));x+=Ln[idx].x*-3;z+=Ln[idx].z*-3;clock=t=lapStart=best=done=0;lap=1;count=3.99;
 camH=h}
