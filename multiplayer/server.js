@@ -47,10 +47,7 @@ function publicPlayer(p) {
 function cleanRoom(room) {
   if (room.players.size) return;
   clearTimeout(room.cleanup);
-  room.cleanup = setTimeout(() => {
-    if (!room.players.size) rooms.delete(room.code);
-  }, 5 * 60 * 1000);
-  room.cleanup.unref?.();
+  rooms.delete(room.code);
 }
 function removePlayer(ws) {
   const p = ws.player;
