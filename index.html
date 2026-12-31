@@ -207,7 +207,7 @@ for(const a of[...activeBots(),...[...remotePlayers.values()].map(p=>({x:p.targe
 // name, colour, acceleration, top speed, cornering, width, height, length, wing
 const CARS=[['Vantor V12',0xe85d04,1,1,18,1,1,1,1],['Serrano GT',0xc1121f,1.07,.97,19,.97,1.04,.95,0],['Kestrel RS',0xb5e61d,.95,.95,22,.96,1.1,.93,1],
 ['Obrin W16',0x1746a2,1.02,1.12,16,1.08,.98,1.04,0],['Halcyon E',0xeef2f5,1.2,.92,18,1,.92,.97,0],['Grauwolf AMR',0x8d99a6,.98,1.03,19,1.04,1.02,1.06,1],['Swarnabh Supreme',0xffc400,2,1.5,32,1.06,.97,1.05,1]];
-const MP_SERVER='wss://helpingheart-ultimate-motorsport-mp.onrender.com/ws';
+const MP_SERVER='wss://helpingheart-ultimate-motorsport-mp-d1nh.onrender.com/ws';
 const mp={socket:null,room:null,id:null,host:false,slot:0,connected:false,sendTimer:0,heartbeatTimer:0};
 const mpSend=data=>{if(mp.socket&&mp.socket.readyState===WebSocket.OPEN)mp.socket.send(JSON.stringify(data))};
 function mpStatus(t){$('mpStatus').textContent=t}
