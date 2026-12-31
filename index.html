@@ -296,12 +296,13 @@ if(lap>laps){done=clock;const pl=order().findIndex(a=>a.me)+1;$('verdict').textC
 const win=Math.round(([3000,1500,800][pl-1]||0)*laps/5);save.cr+=win;keep();setCar(save.car);$('prize').textContent=win?'+'+win+' credits, '+save.cr+' total':'Finish in the top three to earn credits';$('end').style.display='grid'}
 else say(lap===laps?'Final lap':'Lap time '+fmt(t),2.5)}}
 if(done)results();
-for(const q of wheels){q.w.rotation.x+=u*dt/.38;if(q.front)q.hub.rotation.y=delta}
+for(const q of wheels){if(q.front)q.hub.rotation.y=delta}
 sw.rotation.z=-delta*4}
 const fmt=s=>(s/60|0)+':'+(s%60).toFixed(2).padStart(5,'0');
 for(let i=0;i<16;i++)$('leds').appendChild(document.createElement('i'));
 const leds=[...$('leds').children],look=V(0,0,0);
 function draw(dt){
+if(!paused)for(const q of wheels)q.w.rotation.x+=u*dt/.38;
 const lo=!+$('gfx').value;for(const a of rivals)if(a.spin)a.m.children.forEach((o,i)=>o.visible=i===a.m.children.length-1?!lo:lo&&i!==1);
 slow=Math.max(0,slow+(dt>.04?dt:-dt));if(slow>3&&!lo){$('gfx').value=+$('gfx').value-1;$('gfx').onchange();slow=0}
 sound();$('quit').hidden=!(paused&&state==='race');
