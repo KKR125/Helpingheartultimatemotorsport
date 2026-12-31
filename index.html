@@ -199,7 +199,7 @@ const order=()=>[{name:'You',d:prog,done,me:1},...activeBots(),...[...remotePlay
 const nth=n=>n+(['st','nd','rd'][n-1]||'th');
 function results(){$('results').innerHTML=order().map(a=>'<li>'+a.name+' — '+(a.done?fmt(a.done):'still racing')+'</li>').join('')}
 function beginRace(config){if(config){const tk=Math.max(0,Math.min(4,Number(config.track)||0));if(+$('track').value!==tk){$('track').value=String(tk);loadTrack(tk)}$('laps').value=String(Math.max(1,Math.min(10,Number(config.laps)||5)))}setCar(save.car);$('car').disabled=$('track').disabled=false;laps=+$('laps').value||5;grid();state='race';paused=false;$('menu').style.display=$('end').style.display='none'}
-function start(){if(mp.connected&&mp.room){if(!mp.host){say('Waiting for the host to start the race');return}mpSend({type:'startRace',track:+$('track').value||0,laps:+$('laps').value||5});return}beginRace()}
+function start(){if(mp.connected&&mp.room){if(!mp.host){say('Waiting for the host to start the race');return}mpSend({type:'startRace',track:+$('track').value||0,laps:+$('laps').value||5,restart:state==='race'});return}beginRace()}
 const mc=$('map').getContext('2d');
 function minimap(){mc.clearRect(0,0,260,260);mc.beginPath();P.forEach((p,i)=>mc[i?'lineTo':'moveTo'](...MP(p.x,p.z)));mc.closePath();
 mc.strokeStyle='#fff';mc.lineWidth=7;mc.stroke();mc.fillStyle='#ffd000';const s0=MP(P[0].x,P[0].z);mc.fillRect(s0[0]-9,s0[1]-3,18,6);
@@ -208,7 +208,7 @@ for(const a of[...activeBots(),...[...remotePlayers.values()].map(p=>({x:p.targe
 const CARS=[['Vantor V12',0xe85d04,1,1,18,1,1,1,1],['Serrano GT',0xc1121f,1.07,.97,19,.97,1.04,.95,0],['Kestrel RS',0xb5e61d,.95,.95,22,.96,1.1,.93,1],
 ['Obrin W16',0x1746a2,1.02,1.12,16,1.08,.98,1.04,0],['Halcyon E',0xeef2f5,1.2,.92,18,1,.92,.97,0],['Grauwolf AMR',0x8d99a6,.98,1.03,19,1.04,1.02,1.06,1],['Swarnabh Supreme',0xffc400,2,1.5,32,1.06,.97,1.05,1]];
 const MP_SERVER='wss://helpingheart-ultimate-motorsport-mp.onrender.com/ws';
-const mp={socket:null,room:null,id:null,host:false,connected:false,sendTimer:0};
+const mp={socket:null,room:null,id:null,host:false,connected:false,sendTimer:0,heartbeatTimer:0};
 const mpSend=data=>{if(mp.socket&&mp.socket.readyState===WebSocket.OPEN)mp.socket.send(JSON.stringify(data))};
 function mpStatus(t){$('mpStatus').textContent=t}
 function addRemotePlayer(p){
@@ -217,7 +217,7 @@ function addRemotePlayer(p){
  const color=CARS[ci]?.[1]??0x45b7ff;pm.color.set(color);
  m.traverse(o=>{if(o.material===paint)o.material=pm});
  const spin=wheels.map(q=>{const hub=m.children[car.children.indexOf(q.hub)];return{hub,w:hub.children[0]}});
- S.add(m);remotePlayers.set(p.id,{id:p.id,name:p.name||'Player',m,spin,color,target:null});
+ S.add(m);m.visible=false;remotePlayers.set(p.id,{id:p.id,name:p.name||'Player',m,spin,color,paintMat:pm,target:null});
  syncBotCount();
 }
 function removeRemotePlayer(id){const p=remotePlayers.get(id);if(!p)return;S.remove(p.m);remotePlayers.delete(id);syncBotCount()}
@@ -236,7 +236,7 @@ function mpConnect(action,code=''){
  mp.socket=ws;
  ws.onopen=()=>{const name=($('mpName').value.trim()||'Player').slice(0,16);mpSend(action==='create'?{type:'createRoom',name,track:+$('track').value||0,laps:+$('laps').value||5}:{type:'joinRoom',name,code:code.toUpperCase()})};
  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
-  if(m.type==='error'){mpStatus(m.message||'Multiplayer error.');$('mpCreate').disabled=$('mpJoin').disabled=false;return}
+  if(m.type==='error'){mpStatus(m.message||'Multiplayer error.');if(!mp.connected)ws.close();$('mpCreate').disabled=$('mpJoin').disabled=false;return}
   if(m.type==='roomCreated'||m.type==='roomJoined'){
    mp.connected=true;mp.room=m.code;mp.id=m.playerId;mp.host=!!m.host;applyRoomConfig(m.config);
    $('mpRoomLabel').textContent='ROOM '+m.code+' · '+(mp.host?'HOST':'PLAYER');$('mpCopy').hidden=false;$('mpLeave').hidden=false;
@@ -249,7 +249,7 @@ function mpConnect(action,code=''){
   }
   if(m.type==='playerJoined'){addRemotePlayer(m.player);mpStatus((m.count||remotePlayers.size+1)+' / 6 players connected.');return}
   if(m.type==='playerLeft'){removeRemotePlayer(m.id);mpStatus((remotePlayers.size+1)+' / 6 players connected. A player left.');return}
-  if(m.type==='playerState'){let p=remotePlayers.get(m.id);if(!p){addRemotePlayer({id:m.id,name:m.name});p=remotePlayers.get(m.id)}if(p){p.target=m.state;const col=CARS[m.state.car]?.[1];if(col!==undefined&&p.color!==col){p.color=col;p.m.traverse(o=>{if(o.material&&o.material.color&&o.material!==paint)o.material.color.set(col)})}}return}
+  if(m.type==='playerState'){let p=remotePlayers.get(m.id);if(!p){addRemotePlayer({id:m.id,name:m.name});p=remotePlayers.get(m.id)}if(p){p.target=m.state;p.m.visible=true;const col=CARS[m.state.car]?.[1];if(col!==undefined&&p.color!==col){p.color=col;p.paintMat.color.set(col);p.color=col}}return}
   if(m.type==='config'){if(!mp.host)applyRoomConfig(m.config);return}
   if(m.type==='hostChanged'){mp.host=m.id===mp.id||m.host===true;mpStatus(mp.host?'You are now the room host.':'Room host changed.');$('mpRoomLabel').textContent='ROOM '+mp.room+' · '+(mp.host?'HOST':'PLAYER');return}
   if(m.type==='startRace'){applyRoomConfig(m.config);beginRace(m.config);mpStatus('Race started!');return}
@@ -262,6 +262,7 @@ $('mpCreate').onclick=()=>mpConnect('create');
 $('mpJoin').onclick=()=>{const code=$('mpCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code)){mpStatus('Enter the 6-character room code.');return}mpConnect('join',code)};
 $('mpCopy').onclick=()=>{if(mp.room&&navigator.clipboard?.writeText)navigator.clipboard.writeText(mp.room).then(()=>mpStatus('Room code copied.')).catch(()=>mpStatus('Room code: '+mp.room));else mpStatus('Room code: '+mp.room)};
 $('mpLeave').onclick=()=>mpDisconnect(true);
+$('laps').addEventListener('change',()=>{if(mp.connected&&mp.host)mpSend({type:'config',track:+$('track').value||0,laps:+$('laps').value||5})});
 $('mpCode').addEventListener('input',()=>{$('mpCode').value=$('mpCode').value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6)});
 
 let C,nitro=1,boost=false,drift=0,gripNow=9,yawRate=0,camH=0,custom=null;
@@ -377,6 +378,7 @@ const fmt=s=>(s/60|0)+':'+(s%60).toFixed(2).padStart(5,'0');
 for(let i=0;i<16;i++)$('leds').appendChild(document.createElement('i'));
 const leds=[...$('leds').children],look=V(0,0,0);
 function draw(dt){
+if(mp.connected){mp.heartbeatTimer+=dt;if(mp.heartbeatTimer>=10){mp.heartbeatTimer=0;mpSend({type:'heartbeat'})}}
 if(mp.connected&&state==='race'&&!paused){mp.sendTimer+=dt;if(mp.sendTimer>=.05){mp.sendTimer=0;mpSend({type:'state',state:{x,z,h,u,w,idx,prog,lap,car:save.car}})}}
 if(!paused){const roll=Math.sign(u||w)*Math.hypot(u,w);for(const q of wheels)q.w.rotation.x+=roll*dt/.38;}
 const lo=!+$('gfx').value;const bots=activeBots();rivals.forEach((a,i)=>{a.m.visible=i<bots.length;if(a.spin&&i<bots.length)a.m.children.forEach((o,j)=>o.visible=j===a.m.children.length-1?!lo:lo&&j!==1)});
