@@ -225,7 +225,7 @@ function mpDisconnect(notify=true){
  if(mp.socket){if(notify)mpSend({type:'leaveRoom'});mp.socket.close()}
  mp.socket=null;mp.room=null;mp.id=null;mp.host=false;mp.connected=false;
  for(const id of [...remotePlayers.keys()])removeRemotePlayer(id);
- $('mpRoomLabel').textContent='';$('mpCopy').hidden=true;$('mpLeave').hidden=true;
+ $('mpRoomLabel').textContent='';$('mpCopy').hidden=true;$('mpLeave').hidden=true;$('track').disabled=$('laps').disabled=false;
  $('mpCreate').disabled=$('mpJoin').disabled=false;mpStatus('Host a room or enter a friend’s 6-character code.');
 }
 function applyRoomConfig(config){if(!config)return;const tk=Math.max(0,Math.min(4,Number(config.track)||0));if(+$('track').value!==tk){$('track').value=String(tk);loadTrack(tk);grid();activeBots().forEach(pose);syncBotCount()}$('laps').value=String(Math.max(1,Math.min(10,Number(config.laps)||5)))}
@@ -239,7 +239,7 @@ function mpConnect(action,code=''){
   if(m.type==='error'){mpStatus(m.message||'Multiplayer error.');if(!mp.connected)ws.close();$('mpCreate').disabled=$('mpJoin').disabled=false;return}
   if(m.type==='roomCreated'||m.type==='roomJoined'){
    mp.connected=true;mp.room=m.code;mp.id=m.playerId;mp.host=!!m.host;applyRoomConfig(m.config);
-   $('mpRoomLabel').textContent='ROOM '+m.code+' · '+(mp.host?'HOST':'PLAYER');$('mpCopy').hidden=false;$('mpLeave').hidden=false;
+   $('mpRoomLabel').textContent='ROOM '+m.code+' · '+(mp.host?'HOST':'PLAYER');$('mpCopy').hidden=false;$('mpLeave').hidden=false;$('track').disabled=!mp.host;$('laps').disabled=!mp.host;
    $('mpCreate').disabled=$('mpJoin').disabled=true;
    for(const p of(m.players||[]))addRemotePlayer(p);
    mpStatus((m.players||[]).length+' / 6 players connected. '+(mp.host?'Share the code; start when others join.':'Waiting for the host to start.'));
@@ -251,12 +251,12 @@ function mpConnect(action,code=''){
   if(m.type==='playerLeft'){removeRemotePlayer(m.id);mpStatus((remotePlayers.size+1)+' / 6 players connected. A player left.');return}
   if(m.type==='playerState'){let p=remotePlayers.get(m.id);if(!p){addRemotePlayer({id:m.id,name:m.name});p=remotePlayers.get(m.id)}if(p){p.target=m.state;p.m.visible=true;const col=CARS[m.state.car]?.[1];if(col!==undefined&&p.color!==col){p.color=col;p.paintMat.color.set(col);p.color=col}}return}
   if(m.type==='config'){if(!mp.host)applyRoomConfig(m.config);return}
-  if(m.type==='hostChanged'){mp.host=m.id===mp.id||m.host===true;mpStatus(mp.host?'You are now the room host.':'Room host changed.');$('mpRoomLabel').textContent='ROOM '+mp.room+' · '+(mp.host?'HOST':'PLAYER');return}
+  if(m.type==='hostChanged'){mp.host=m.id?m.id===mp.id:!!m.host;mpStatus(mp.host?'You are now the room host.':'Room host changed.');$('mpRoomLabel').textContent='ROOM '+mp.room+' · '+(mp.host?'HOST':'PLAYER');return}
   if(m.type==='startRace'){applyRoomConfig(m.config);beginRace(m.config);mpStatus('Race started!');return}
   if(m.type==='leftRoom'){mpDisconnect(false);return}
  };
  ws.onerror=()=>{mpStatus('Could not reach the multiplayer server. Please try again shortly.');$('mpCreate').disabled=$('mpJoin').disabled=false};
- ws.onclose=()=>{if(mp.socket===ws){mp.socket=null;mp.connected=false;mp.room=null;mp.id=null;mp.host=false;for(const id of [...remotePlayers.keys()])removeRemotePlayer(id);$('mpRoomLabel').textContent='';$('mpCopy').hidden=true;$('mpLeave').hidden=true;$('mpCreate').disabled=$('mpJoin').disabled=false;mpStatus('Disconnected from multiplayer. You can reconnect or play solo.')}};
+ ws.onclose=()=>{if(mp.socket===ws){mp.socket=null;mp.connected=false;mp.room=null;mp.id=null;mp.host=false;for(const id of [...remotePlayers.keys()])removeRemotePlayer(id);$('mpRoomLabel').textContent='';$('mpCopy').hidden=true;$('mpLeave').hidden=true;$('track').disabled=$('laps').disabled=false;$('mpCreate').disabled=$('mpJoin').disabled=false;mpStatus('Disconnected from multiplayer. You can reconnect or play solo.')}};
 }
 $('mpCreate').onclick=()=>mpConnect('create');
 $('mpJoin').onclick=()=>{const code=$('mpCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code)){mpStatus('Enter the 6-character room code.');return}mpConnect('join',code)};
