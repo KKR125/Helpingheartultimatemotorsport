@@ -109,9 +109,11 @@ wss.on('connection', ws => {
       if (room.started) return fail(ws, 'This race has already started. Ask the host to create a new room.');
       if (room.players.size >= MAX_PLAYERS) return fail(ws, 'This room is full (maximum 6 players).');
       const id = crypto.randomUUID();
+      const usedSlots = new Set([...room.players.values()].map(p => p.slot));
+      const slot = Array.from({ length: MAX_PLAYERS }, (_, i) => i).find(i => !usedSlots.has(i));
       const player = {
         id, code, name: String(msg.name || 'Player').replace(/[<>]/g, '').trim().slice(0, 16) || 'Player',
-        ws, host: false, slot: room.players.size, state: null
+        ws, host: false, slot, state: null
       };
       clearTimeout(room.cleanup);
       room.players.set(id, player);
