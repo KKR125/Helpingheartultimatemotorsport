@@ -150,7 +150,7 @@ wss.on('connection', ws => {
     if (msg.type === 'startRace') {
       if (room.hostId !== player.id) return fail(ws, 'Only the host can start the race.');
       if (room.players.size < 2) return fail(ws, 'Waiting for at least one other real player to join.');
-      if (room.started) return;
+      if (room.started && msg.restart !== true) return;
       room.config = {
         track: Number.isInteger(msg.track) ? Math.max(0, Math.min(4, msg.track)) : room.config.track,
         laps: Number.isInteger(msg.laps) ? Math.max(1, Math.min(10, msg.laps)) : room.config.laps
