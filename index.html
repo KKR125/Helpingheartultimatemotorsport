@@ -266,7 +266,7 @@ u-=Math.sign(u)*Math.min(Math.abs(u),slow*dt);
 const turn=(keys.a?1:0)-(keys.d?1:0),au=Math.abs(u),sliding=keys[' ']&&au>10,sens=+$('sens').value||1;
 steer+=clamp(turn-steer,-(turn?6:8)*dt,(turn?6:8)*dt);
 const curveIn=steer,delta=curveIn*.45/(1+au*.02);
-gripNow+=((sliding?1.8:off?5:13)-gripNow)*Math.min(1,dt*(sliding?6:2.5));const grip=gripNow;
+gripNow+=((sliding?2.4:off?10:24)-gripNow)*Math.min(1,dt*(sliding?6:4));const grip=gripNow;
 const aim=curveIn*sens*Math.sign(u)*Math.min(au/7,(off?18:C[4]*1.8)/Math.max(au,1),2.2)*(sliding?1.6:1);
 let help=0;const assist=+($('help').value??1);
 if(assist&&u>2){const j=mod(idx+3+(au*.45/DS|0)),th=Math.atan2(P[j].x-x,P[j].z-z);help=clamp(Math.atan2(Math.sin(th-h),Math.cos(th-h))*2.4,-1,1)*(turn?0:1)*(sliding?.3:1);
@@ -302,7 +302,7 @@ const fmt=s=>(s/60|0)+':'+(s%60).toFixed(2).padStart(5,'0');
 for(let i=0;i<16;i++)$('leds').appendChild(document.createElement('i'));
 const leds=[...$('leds').children],look=V(0,0,0);
 function draw(dt){
-if(!paused)for(const q of wheels)q.w.rotation.x+=u*dt/.38;
+if(!paused){const roll=Math.sign(u||w)*Math.hypot(u,w);for(const q of wheels)q.w.rotation.x+=roll*dt/.38;}
 const lo=!+$('gfx').value;for(const a of rivals)if(a.spin)a.m.children.forEach((o,i)=>o.visible=i===a.m.children.length-1?!lo:lo&&i!==1);
 slow=Math.max(0,slow+(dt>.04?dt:-dt));if(slow>3&&!lo){$('gfx').value=+$('gfx').value-1;$('gfx').onchange();slow=0}
 sound();$('quit').hidden=!(paused&&state==='race');
