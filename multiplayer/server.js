@@ -42,7 +42,7 @@ function broadcast(room, data, except) {
   for (const player of room.players.values()) if (player.ws !== except) send(player.ws, data);
 }
 function publicPlayer(p) {
-  return { id: p.id, name: p.name };
+  return { id: p.id, name: p.name, slot: p.slot };
 }
 function cleanRoom(room) {
   if (room.players.size) return;
@@ -61,8 +61,9 @@ function removePlayer(ws) {
     const next = room.players.values().next().value;
     room.hostId = next.id;
     next.host = true;
-    send(next.ws, { type: 'hostChanged', host: true });
-    broadcast(room, { type: 'hostChanged', id: next.id, host: true }, next.ws);
+    next.slot = 0;
+    send(next.ws, { type: 'hostChanged', host: true, slot: next.slot });
+    broadcast(room, { type: 'hostChanged', id: next.id, host: true, slot: next.slot }, next.ws);
   }
   cleanRoom(room);
 }
@@ -84,7 +85,7 @@ wss.on('connection', ws => {
       const id = crypto.randomUUID();
       const player = {
         id, code, name: String(msg.name || 'Player').replace(/[<>]/g, '').trim().slice(0, 16) || 'Player',
-        ws, host: true, state: null
+        ws, host: true, slot: 0, state: null
       };
       const room = {
         code, hostId: id, players: new Map([[id, player]]),
@@ -96,7 +97,7 @@ wss.on('connection', ws => {
       };
       rooms.set(code, room);
       ws.player = player;
-      send(ws, { type: 'roomCreated', code, playerId: id, host: true, players: [publicPlayer(player)], config: room.config });
+      send(ws, { type: 'roomCreated', code, playerId: id, host: true, slot: player.slot, players: [publicPlayer(player)], config: room.config });
       return;
     }
 
@@ -110,13 +111,13 @@ wss.on('connection', ws => {
       const id = crypto.randomUUID();
       const player = {
         id, code, name: String(msg.name || 'Player').replace(/[<>]/g, '').trim().slice(0, 16) || 'Player',
-        ws, host: false, state: null
+        ws, host: false, slot: room.players.size, state: null
       };
       clearTimeout(room.cleanup);
       room.players.set(id, player);
       ws.player = player;
       send(ws, {
-        type: 'roomJoined', code, playerId: id, host: false,
+        type: 'roomJoined', code, playerId: id, host: false, slot: player.slot,
         players: [...room.players.values()].map(publicPlayer), config: room.config
       });
       broadcast(room, { type: 'playerJoined', player: publicPlayer(player), count: room.players.size }, ws);
