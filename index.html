@@ -172,7 +172,7 @@ const remotePlayers=new Map();
 const activeBots=()=>rivals.slice(0,Math.max(0,5-remotePlayers.size));
 const syncBotCount=()=>{const n=activeBots().length;rivals.forEach((a,i)=>{if(i>=n)a.m.visible=false;else if(state!=='menu')a.m.visible=true})};
 function grid(){yawRate=steer=0;nitro=1;drift=0;gripNow=9;smoke.forEach(p=>{p.life=0;p.m.visible=false});activeBots().forEach((a,i)=>Object.assign(a,{d:-4-i*3,off:i%2?-3:3,lane:i%2?-3:3,v:0,kick:0,done:0}));syncBotCount();
-prog=-19;place(mod(prog));x+=Ln[idx].x*-3;z+=Ln[idx].z*-3;clock=t=lapStart=best=done=0;lap=1;count=3.99;
+prog=-19-(mp.connected?mp.slot:0)*3;place(mod(prog));const gridLane=(mp.connected?mp.slot:0)%2?3:-3;x+=Ln[idx].x*gridLane;z+=Ln[idx].z*gridLane;clock=t=lapStart=best=done=0;lap=1;count=3.99;
 camH=h}
 function pose(a){const i=mod(Math.floor(a.d)),j=(i+1)%N,f=a.d-Math.floor(a.d);
 a.x=P[i].x+(P[j].x-P[i].x)*f+Ln[i].x*a.off;a.z=P[i].z+(P[j].z-P[i].z)*f+Ln[i].z*a.off;a.i=i;
@@ -208,7 +208,7 @@ for(const a of[...activeBots(),...[...remotePlayers.values()].map(p=>({x:p.targe
 const CARS=[['Vantor V12',0xe85d04,1,1,18,1,1,1,1],['Serrano GT',0xc1121f,1.07,.97,19,.97,1.04,.95,0],['Kestrel RS',0xb5e61d,.95,.95,22,.96,1.1,.93,1],
 ['Obrin W16',0x1746a2,1.02,1.12,16,1.08,.98,1.04,0],['Halcyon E',0xeef2f5,1.2,.92,18,1,.92,.97,0],['Grauwolf AMR',0x8d99a6,.98,1.03,19,1.04,1.02,1.06,1],['Swarnabh Supreme',0xffc400,2,1.5,32,1.06,.97,1.05,1]];
 const MP_SERVER='wss://helpingheart-ultimate-motorsport-mp.onrender.com/ws';
-const mp={socket:null,room:null,id:null,host:false,connected:false,sendTimer:0,heartbeatTimer:0};
+const mp={socket:null,room:null,id:null,host:false,slot:0,connected:false,sendTimer:0,heartbeatTimer:0};
 const mpSend=data=>{if(mp.socket&&mp.socket.readyState===WebSocket.OPEN)mp.socket.send(JSON.stringify(data))};
 function mpStatus(t){$('mpStatus').textContent=t}
 function addRemotePlayer(p){
@@ -223,7 +223,7 @@ function addRemotePlayer(p){
 function removeRemotePlayer(id){const p=remotePlayers.get(id);if(!p)return;S.remove(p.m);remotePlayers.delete(id);syncBotCount()}
 function mpDisconnect(notify=true){
  if(mp.socket){if(notify)mpSend({type:'leaveRoom'});mp.socket.close()}
- mp.socket=null;mp.room=null;mp.id=null;mp.host=false;mp.connected=false;
+ mp.socket=null;mp.room=null;mp.id=null;mp.host=false;mp.slot=0;mp.connected=false;
  for(const id of [...remotePlayers.keys()])removeRemotePlayer(id);
  $('mpRoomLabel').textContent='';$('mpCopy').hidden=true;$('mpLeave').hidden=true;$('track').disabled=$('laps').disabled=false;
  $('mpCreate').disabled=$('mpJoin').disabled=false;mpStatus('Host a room or enter a friend’s 6-character code.');
@@ -238,7 +238,7 @@ function mpConnect(action,code=''){
  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}
   if(m.type==='error'){mpStatus(m.message||'Multiplayer error.');if(!mp.connected)ws.close();$('mpCreate').disabled=$('mpJoin').disabled=false;return}
   if(m.type==='roomCreated'||m.type==='roomJoined'){
-   mp.connected=true;mp.room=m.code;mp.id=m.playerId;mp.host=!!m.host;applyRoomConfig(m.config);
+   mp.connected=true;mp.room=m.code;mp.id=m.playerId;mp.host=!!m.host;mp.slot=Number.isInteger(m.slot)?m.slot:0;applyRoomConfig(m.config);
    $('mpRoomLabel').textContent='ROOM '+m.code+' · '+(mp.host?'HOST':'PLAYER');$('mpCopy').hidden=false;$('mpLeave').hidden=false;$('track').disabled=!mp.host;$('laps').disabled=!mp.host;
    $('mpCreate').disabled=$('mpJoin').disabled=true;
    for(const p of(m.players||[]))addRemotePlayer(p);
@@ -251,12 +251,12 @@ function mpConnect(action,code=''){
   if(m.type==='playerLeft'){removeRemotePlayer(m.id);mpStatus((remotePlayers.size+1)+' / 6 players connected. A player left.');return}
   if(m.type==='playerState'){let p=remotePlayers.get(m.id);if(!p){addRemotePlayer({id:m.id,name:m.name});p=remotePlayers.get(m.id)}if(p){p.target=m.state;p.m.visible=true;const col=CARS[m.state.car]?.[1];if(col!==undefined&&p.color!==col){p.color=col;p.paintMat.color.set(col);p.color=col}}return}
   if(m.type==='config'){if(!mp.host)applyRoomConfig(m.config);return}
-  if(m.type==='hostChanged'){mp.host=m.id?m.id===mp.id:!!m.host;mpStatus(mp.host?'You are now the room host.':'Room host changed.');$('mpRoomLabel').textContent='ROOM '+mp.room+' · '+(mp.host?'HOST':'PLAYER');return}
+  if(m.type==='hostChanged'){mp.host=m.id?m.id===mp.id:!!m.host;if(Number.isInteger(m.slot)&&mp.host)mp.slot=m.slot;mpStatus(mp.host?'You are now the room host.':'Room host changed.');$('mpRoomLabel').textContent='ROOM '+mp.room+' · '+(mp.host?'HOST':'PLAYER');return}
   if(m.type==='startRace'){applyRoomConfig(m.config);beginRace(m.config);mpStatus('Race started!');return}
   if(m.type==='leftRoom'){mpDisconnect(false);return}
  };
  ws.onerror=()=>{mpStatus('Could not reach the multiplayer server. Please try again shortly.');$('mpCreate').disabled=$('mpJoin').disabled=false};
- ws.onclose=()=>{if(mp.socket===ws){mp.socket=null;mp.connected=false;mp.room=null;mp.id=null;mp.host=false;for(const id of [...remotePlayers.keys()])removeRemotePlayer(id);$('mpRoomLabel').textContent='';$('mpCopy').hidden=true;$('mpLeave').hidden=true;$('track').disabled=$('laps').disabled=false;$('mpCreate').disabled=$('mpJoin').disabled=false;mpStatus('Disconnected from multiplayer. You can reconnect or play solo.')}};
+ ws.onclose=()=>{if(mp.socket===ws){mp.socket=null;mp.connected=false;mp.room=null;mp.id=null;mp.host=false;mp.slot=0;for(const id of [...remotePlayers.keys()])removeRemotePlayer(id);$('mpRoomLabel').textContent='';$('mpCopy').hidden=true;$('mpLeave').hidden=true;$('track').disabled=$('laps').disabled=false;$('mpCreate').disabled=$('mpJoin').disabled=false;mpStatus('Disconnected from multiplayer. You can reconnect or play solo.')}};
 }
 $('mpCreate').onclick=()=>mpConnect('create');
 $('mpJoin').onclick=()=>{const code=$('mpCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code)){mpStatus('Enter the 6-character room code.');return}mpConnect('join',code)};
